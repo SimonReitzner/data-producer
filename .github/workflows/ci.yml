@@ -46,3 +46,18 @@ jobs:
             coverage.xml
             htmlcov/
           if-no-files-found: ignore
+  
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build producer image
+        run: docker build --tag data-producer:ci .
+      - name: Run container smoke test
+        run: |
+          docker run --rm data-producer:ci \
+            --output stdout --schema-file /app/examples/customer.avsc \
+            --count 3 --seed 42 > /tmp/customers.jsonl
+          python3 -c 'import json, pathlib; records = [json.loads(line) for line in pathlib.Path("/tmp/customers.jsonl").read_text().splitlines()]; assert len(records) == 3; assert all("customer_id" in r and "email" in r for r in records)'
