@@ -1,6 +1,5 @@
 """Container fixtures for end-to-end tests."""
 
-import os
 import time
 
 import boto3
@@ -34,12 +33,13 @@ def redpanda():
 
 
 @pytest.fixture(scope="module")
-def s3_storage():
+def rustfs_storage():
     with (
-        DockerContainer("minio/minio:RELEASE.2024-09-22T00-33-43Z")
-        .with_env("MINIO_ROOT_USER", "test-access")
-        .with_env("MINIO_ROOT_PASSWORD", "test-secret")
-        .with_command("server /data")
+        DockerContainer("rustfs/rustfs:1.0.6")
+        .with_env("RUSTFS_ACCESS_KEY", "test-access")
+        .with_env("RUSTFS_SECRET_KEY", "test-secret")
+        .with_env("RUSTFS_ADDRESS", ":9000")
+        .with_command("/data")
         .with_exposed_ports(9000)
     ) as container:
         endpoint = (
@@ -53,13 +53,13 @@ def s3_storage():
             aws_secret_access_key="test-secret",
             config=Config(s3={"addressing_style": "path"}),
         )
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + 90
         while True:
             try:
                 client.list_buckets()
                 break
             except (BotoCoreError, ClientError, EndpointConnectionError):
                 if time.monotonic() > deadline:
-                    pytest.fail("MinIO did not become ready")
+                    pytest.fail("RustFS did not become ready")
                 time.sleep(0.5)
         yield {"client": client, "endpoint": endpoint}

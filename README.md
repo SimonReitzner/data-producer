@@ -185,6 +185,32 @@ The integration suite covers:
 
 Kafka producer and SSL configuration are also checked by unit tests without requiring a broker. Each push runs separate `unit` and `integration` jobs in GitHub Actions. Integration tests require Docker; they are not silently skipped when Docker is unavailable.
 
+### Code coverage
+
+Coverage is collected with `pytest-cov`, including branch coverage. Run the unit suite without Docker:
+
+```bash
+uv run pytest tests/unit -q \
+  --cov=data_producer --cov-branch \
+  --cov-report=term-missing \
+  --cov-report=html:htmlcov \
+  --cov-report=xml:coverage.xml
+```
+
+Run unit and integration tests together to calculate overall coverage (Docker required):
+
+```bash
+uv sync --group dev --group integration
+uv run pytest tests/unit tests/integration -q \
+  --cov=data_producer --cov-branch \
+  --cov-report=term-missing \
+  --cov-report=html:htmlcov \
+  --cov-report=xml:coverage.xml
+```
+
+The HTML report is at `htmlcov/index.html`; `coverage.xml` can be imported by code-quality tools. GitHub Actions uploads `unit-coverage` (XML from unit tests) and `full-coverage` (combined XML and HTML from both suites) as artifacts. Reports are generated on CI runners and excluded from Git.
+
+
 ## Layout
 
 ```text

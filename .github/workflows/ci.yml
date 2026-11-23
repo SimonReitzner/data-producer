@@ -13,7 +13,14 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --group dev
       - run: uv run --no-sync ruff check .
-      - run: uv run --no-sync pytest tests/unit -q
+      - run: uv run --no-sync pytest tests/unit -q --cov=data_producer --cov-branch --cov-report=term-missing --cov-report=xml:coverage-unit.xml
+      - name: Upload unit coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-coverage
+          path: coverage-unit.xml
+          if-no-files-found: ignore
 
   integration:
     runs-on: ubuntu-latest
@@ -23,4 +30,19 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --group dev --group integration
       - run: docker info
-      - run: uv run --no-sync pytest tests/integration -q -m integration
+      - name: Run full test suite with coverage
+        run: |
+          uv run --no-sync pytest tests/unit tests/integration -q \
+            --cov=data_producer --cov-branch \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --cov-report=html:htmlcov
+      - name: Upload full coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-coverage
+          path: |
+            coverage.xml
+            htmlcov/
+          if-no-files-found: ignore
