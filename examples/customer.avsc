@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "Customer",
+  "namespace": "example.data",
+  "fields": [
+    {"name": "customer_id", "type": "string"},
+    {"name": "first_name", "type": "string"},
+    {"name": "last_name", "type": "string"},
+    {"name": "email", "type": "string"},
+    {"name": "age", "type": "int"},
+    {"name": "is_active", "type": "boolean"},
+    {"name": "country", "type": ["null", "string"], "default": null},
+    {"name": "created_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "tags", "type": {"type": "array", "items": "string"}}
+  ]
+}

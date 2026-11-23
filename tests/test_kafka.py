@@ -1,0 +1,54 @@
+import io
+import json
+from pathlib import Path
+
+from fastavro import parse_schema, schemaless_reader
+
+from data_producer.generator import AvroFaker
+from data_producer.kafka import avro_bytes, publish
+from data_producer.schema import LoadedSchema
+
+
+SCHEMA = json.loads((Path(__file__).parents[1] / "examples" / "customer.avsc").read_text())
+
+
+def test_raw_and_confluent_wire_format():
+    record = AvroFaker(SCHEMA, seed=1).record()
+    parsed = parse_schema(SCHEMA)
+    raw = avro_bytes(parsed, record, None)
+    framed = avro_bytes(parsed, record, 789)
+    assert framed[:5] == b"\x00\x00\x00\x03\x15"
+    assert framed[5:] == raw
+    assert schemaless_reader(io.BytesIO(raw), parsed) == record
+
+
+def test_publish_calls_kafka_producer(monkeypatch):
+    messages = []
+
+    class FakeProducer:
+        def __init__(self, config):
+            assert config["bootstrap.servers"] == "kafka:9092"
+
+        def produce(self, topic, *, key, value, on_delivery):
+            messages.append((topic, key, value))
+            on_delivery(None, None)
+
+        def poll(self, timeout):
+            pass
+
+        def flush(self, timeout):
+            return 0
+
+    monkeypatch.setattr("data_producer.kafka.Producer", FakeProducer)
+    count = publish(
+        source=LoadedSchema(SCHEMA, 1, "example"),
+        generator=AvroFaker(SCHEMA, seed=1),
+        topic="customers",
+        bootstrap_servers="kafka:9092",
+        count=3,
+        key_field="customer_id",
+    )
+    assert count == 3
+    assert len(messages) == 3
+    assert all(topic == "customers" and key and value.startswith(b"\x00")
+               for topic, key, value in messages)
