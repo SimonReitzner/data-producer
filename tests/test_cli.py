@@ -10,7 +10,8 @@ def test_help():
     assert result.exit_code == 0
     assert "--schema-file" in result.output
     assert "--schema-s3" in result.output
-    assert "--schema-registry-subject" in result.output
+    assert "Subject to fetch" in result.output
+    assert "--output" in result.output
 
 
 def test_exactly_one_schema_source():

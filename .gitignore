@@ -8,3 +8,8 @@ dist/
 build/
 .env
 .DS_Store
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt

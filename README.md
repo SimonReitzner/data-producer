@@ -1,6 +1,6 @@
 # data-producer
 
-Generate **schema-valid fake Avro records** using Faker and publish them to a Kafka topic. The command-line interface is built with **Typer** and runs on **Python 3.12** with **uv**. Supports three schema sources: **local `.avsc`**, **Amazon S3**, or **Confluent-compatible Schema Registry**.
+Generate **schema-valid fake Avro records** using Faker and publish them to a Kafka topic or print them as JSON Lines to standard output. The command-line interface is built with **Typer** and runs on **Python 3.12** with **uv**. Configuration can be loaded from **`.env`** with `python-dotenv`. Supports three schema sources: **local `.avsc`**, **Amazon S3**, or **Confluent-compatible Schema Registry**.
 
 ## Quick start
 
@@ -16,6 +16,22 @@ uv run data-producer --topic customers \
 ```
 
 `uv` reads `.python-version` and installs Python 3.12 automatically if necessary (internet access required). The `data-producer` command is exposed through Typer using the `[project.scripts]` entry point in `pyproject.toml`. Run `uv run data-producer --help` for Typer's auto-generated option descriptions and validation. To stop the local broker, run `docker compose down`.
+
+## Print locally without Kafka
+
+```bash
+uv run data-producer --output stdout \
+  --schema-file examples/customer.avsc --count 5 --seed 42
+```
+
+Stdout mode does not need `--topic`, a Kafka broker, or a Kafka client certificate. It prints **one JSON object per line**, so you can redirect or pipe the records:
+
+```bash
+uv run data-producer --output stdout \
+  --schema-file examples/customer.avsc --count 100 > customers.jsonl
+```
+
+JSON Lines is readable output, not Avro wire encoding. Dates and timestamps are ISO-8601 strings, decimals are strings, and binary fields are Base64 strings. Use `--continuous --interval-ms 250` for continuous local output. A Schema Registry source still requires network access to the registry, even in stdout mode.
 
 ## Schema sources
 
@@ -80,7 +96,45 @@ uv run data-producer --topic customers \
 
 Use `Ctrl+C` to stop; buffered Kafka sends are flushed. `--count` defaults to 10, `--continuous` streams indefinitely, `--interval-ms` controls time between records, and `--seed` makes the fake data reproducible. Records include field-name-aware fake values (emails, names, IDs, addresses, and more). Supports Avro record, enum, array, map, union, fixed, bytes, and standard primitives, plus common Avro logical types including timestamps, dates, UUIDs and decimals. Nested and nullable recursive records are supported, up to a safety depth.
 
-## Kafka / Schema Registry authentication
+## S3 access keys and dotenv
+
+Copy `.env.example` to `.env` and replace the example credentials with real values. `.env` is gitignored. The CLI loads `.env` from your current working directory before Typer evaluates environment-backed options, using `python-dotenv`. Exported shell variables override values in `.env`. For a different file, set `DATA_PRODUCER_ENV_FILE=/path/to/config.env` before launching the CLI.
+
+```dotenv
+AWS_ACCESS_KEY_ID=your-aws-access-key-id
+AWS_SECRET_ACCESS_KEY=your-aws-secret-access-key
+AWS_DEFAULT_REGION=eu-central-1
+# AWS_SESSION_TOKEN=your-session-token  # when using temporary credentials
+```
+
+`boto3` reads these exact standard AWS variables automatically when loading an `s3://` schema. For production, prefer IAM roles or profiles over long-lived static keys. You do not need a separate S3 auth implementation.
+
+## Kafka and Schema Registry mutual TLS (mTLS)
+
+Kafka and Schema Registry use **independent client certificates**. A client certificate (`.crt` or `.pem`) and private key (`.key`) are both required for mTLS. If using a private certificate authority, also configure a CA certificate to verify the server. Do not commit private keys or working `.env` files.
+
+```dotenv
+# Kafka producer client identity (librdkafka)
+KAFKA_BOOTSTRAP_SERVERS=kafka.example.com:9093
+KAFKA_SECURITY_PROTOCOL=SSL
+KAFKA_SSL_CERTIFICATE_LOCATION=/etc/data-producer/kafka-client.crt
+KAFKA_SSL_KEY_LOCATION=/etc/data-producer/kafka-client.key
+KAFKA_SSL_CA_LOCATION=/etc/data-producer/kafka-ca.crt
+# KAFKA_SSL_KEY_PASSWORD=optional-password
+
+# Schema Registry HTTPS client identity (HTTPX)
+SCHEMA_REGISTRY_URL=https://schema-registry.example.com
+SCHEMA_REGISTRY_SSL_CERTIFICATE_LOCATION=/etc/data-producer/registry-client.crt
+SCHEMA_REGISTRY_SSL_KEY_LOCATION=/etc/data-producer/registry-client.key
+SCHEMA_REGISTRY_SSL_CA_LOCATION=/etc/data-producer/registry-ca.crt
+# SCHEMA_REGISTRY_SSL_KEY_PASSWORD=optional-password
+```
+
+Kafka automatically selects `SSL` when both client certificate paths are set, unless you explicitly specify `SASL_SSL`. A non-TLS protocol is rejected if Kafka client certificates are configured. Schema Registry uses a verified `ssl.SSLContext` and HTTPS. Basic Auth is still available if the registry also requires it. The two CA certificates may differ. Both CA paths are optional if the servers are signed by a trusted public CA.
+
+The optional CA certificates **verify the server**; the client certificate and private key **identify the producer to the server**. The brokers and registry must be configured to request/trust those client identities; client-side settings alone cannot enable mTLS on a server.
+
+## Additional environment variables
 
 Configure with environment variables; avoid passing secrets on the command line:
 
@@ -91,8 +145,16 @@ Configure with environment variables; avoid passing secrets on the command line:
 | `KAFKA_SASL_MECHANISM` | SASL mechanism (`PLAIN`, `SCRAM-SHA-512`, etc.) |
 | `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD` | Kafka SASL credentials |
 | `KAFKA_SSL_CA_LOCATION` | Path to Kafka TLS CA |
+| `KAFKA_SSL_CERTIFICATE_LOCATION`, `KAFKA_SSL_KEY_LOCATION` | Kafka mTLS certificate and private key |
+| `KAFKA_SSL_KEY_PASSWORD` | Optional encrypted Kafka private-key password |
 | `SCHEMA_REGISTRY_URL` | Registry URL |
-| `SCHEMA_REGISTRY_USERNAME`, `SCHEMA_REGISTRY_PASSWORD` | Registry basic-auth credentials |
+| `SCHEMA_REGISTRY_USERNAME`, `SCHEMA_REGISTRY_PASSWORD` | Optional Registry basic-auth credentials |
+| `SCHEMA_REGISTRY_SSL_CERTIFICATE_LOCATION`, `SCHEMA_REGISTRY_SSL_KEY_LOCATION` | Registry mTLS certificate and private key |
+| `SCHEMA_REGISTRY_SSL_CA_LOCATION` | Registry TLS CA certificate |
+| `SCHEMA_REGISTRY_SSL_KEY_PASSWORD` | Optional encrypted Registry private-key password |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | S3 credentials via the AWS SDK |
+| `AWS_DEFAULT_REGION` | AWS region |
+| `DATA_PRODUCER_ENV_FILE` | Optional path to an alternative dotenv file |
 | `AWS_PROFILE` / AWS SDK variables | S3 credentials/profile |
 
 For additional librdkafka options, specify `--kafka-config kafka-config.json`. It accepts a JSON object using exact librdkafka names, e.g. `{"acks": "all", "compression.type": "snappy"}`. Explicit config-file entries override defaults and environment-derived Kafka settings.
@@ -113,6 +175,8 @@ src/data_producer/
   cli.py        Typer app, options, and validation
   generator.py  Schema-driven Faker generator
   kafka.py      Kafka config, serialization, publishing
+  output.py     JSON Lines stdout output
+  config.py     dotenv initialization
   schema.py     Local/S3/Schema Registry loaders
 examples/customer.avsc
 compose.yaml    Local Kafka and Schema Registry

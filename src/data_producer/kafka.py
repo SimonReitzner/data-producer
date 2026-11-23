@@ -36,6 +36,9 @@ def kafka_config(bootstrap_servers: str, config_file: str | None = None) -> dict
         "KAFKA_SASL_USERNAME": "sasl.username",
         "KAFKA_SASL_PASSWORD": "sasl.password",
         "KAFKA_SSL_CA_LOCATION": "ssl.ca.location",
+        "KAFKA_SSL_CERTIFICATE_LOCATION": "ssl.certificate.location",
+        "KAFKA_SSL_KEY_LOCATION": "ssl.key.location",
+        "KAFKA_SSL_KEY_PASSWORD": "ssl.key.password",
     }
     for key, target in from_env.items():
         if value := os.getenv(key):
@@ -46,6 +49,16 @@ def kafka_config(bootstrap_servers: str, config_file: str | None = None) -> dict
         if not isinstance(overrides, dict):
             raise ValueError("Kafka config JSON must be an object")
         config.update(overrides)
+    cert = config.get("ssl.certificate.location")
+    key = config.get("ssl.key.location")
+    if bool(cert) != bool(key):
+        raise ValueError("Kafka mTLS requires both a client certificate and private key")
+    if cert and key:
+        protocol = config.get("security.protocol")
+        if protocol is None:
+            config["security.protocol"] = "SSL"
+        elif str(protocol).upper() not in ("SSL", "SASL_SSL"):
+            raise ValueError("Kafka client certificates require SSL or SASL_SSL security.protocol")
     return config
 
 

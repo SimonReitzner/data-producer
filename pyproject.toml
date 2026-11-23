@@ -10,6 +10,7 @@ dependencies = [
   "faker>=33,<40",
   "fastavro>=1.9,<2",
   "httpx>=0.27,<1",
+  "python-dotenv>=1,<2",
   "typer>=0.15,<1",
 ]
 

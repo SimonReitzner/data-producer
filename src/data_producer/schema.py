@@ -1,6 +1,8 @@
 """Load Avro schemas from a file, S3, or a Confluent-compatible Schema Registry."""
 
 import json
+import os
+import ssl
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -53,9 +55,26 @@ class Registry:
             raise ValueError("Specify both SCHEMA_REGISTRY_USERNAME and SCHEMA_REGISTRY_PASSWORD")
         self.url = url.rstrip("/")
         self.auth = (username, password) if username else None
+        certificate = os.getenv("SCHEMA_REGISTRY_SSL_CERTIFICATE_LOCATION")
+        key = os.getenv("SCHEMA_REGISTRY_SSL_KEY_LOCATION")
+        ca = os.getenv("SCHEMA_REGISTRY_SSL_CA_LOCATION")
+        key_password = os.getenv("SCHEMA_REGISTRY_SSL_KEY_PASSWORD")
+        if bool(certificate) != bool(key):
+            raise ValueError("Schema Registry mTLS requires both a client certificate and private key")
+        if (certificate or ca) and not self.url.lower().startswith("https://"):
+            raise ValueError("Schema Registry TLS configuration requires an https:// URL")
+        if certificate or ca:
+            context = ssl.create_default_context(cafile=ca or None)
+            if certificate and key:
+                context.load_cert_chain(
+                    certfile=certificate, keyfile=key, password=key_password
+                )
+            self.verify: ssl.SSLContext | bool = context
+        else:
+            self.verify = True
 
     def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
-        with httpx.Client(timeout=15.0, auth=self.auth) as client:
+        with httpx.Client(timeout=15.0, auth=self.auth, verify=self.verify) as client:
             response = client.request(method, self.url + path, **kwargs)
             response.raise_for_status()
             data = response.json()
