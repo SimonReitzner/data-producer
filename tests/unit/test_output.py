@@ -12,7 +12,7 @@ from data_producer.cli import app
 from data_producer.output import print_records
 
 runner = CliRunner()
-EXAMPLE = Path(__file__).parents[1] / "examples" / "customer.avsc"
+EXAMPLE = Path(__file__).parents[2] / "examples" / "customer.avsc"
 
 
 def test_stdout_cli_generates_json_lines_without_kafka(monkeypatch):

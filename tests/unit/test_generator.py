@@ -7,7 +7,7 @@ from fastavro import parse_schema, validate
 from data_producer.generator import AvroFaker
 
 
-EXAMPLE = Path(__file__).parents[1] / "examples" / "customer.avsc"
+EXAMPLE = Path(__file__).parents[2] / "examples" / "customer.avsc"
 
 
 def test_sample_schema_generates_valid_records():

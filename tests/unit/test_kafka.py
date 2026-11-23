@@ -9,7 +9,7 @@ from data_producer.kafka import avro_bytes, publish
 from data_producer.schema import LoadedSchema
 
 
-SCHEMA = json.loads((Path(__file__).parents[1] / "examples" / "customer.avsc").read_text())
+SCHEMA = json.loads((Path(__file__).parents[2] / "examples" / "customer.avsc").read_text())
 
 
 def test_raw_and_confluent_wire_format():

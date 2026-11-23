@@ -25,7 +25,7 @@ def test_load_s3(monkeypatch):
 
     monkeypatch.setattr(
         "data_producer.schema.boto3.client",
-        lambda _: SimpleNamespace(get_object=get_object),
+        lambda *args, **kwargs: SimpleNamespace(get_object=get_object),
     )
     source = load_s3("s3://my-bucket/avro/test.avsc")
     assert called == {"Bucket": "my-bucket", "Key": "avro/test.avsc"}
@@ -90,3 +90,16 @@ def test_registry_rejects_references(monkeypatch):
 def test_bad_s3_uri():
     with pytest.raises(ValueError, match="s3://"):
         load_s3("https://bucket/key")
+
+
+def test_s3_custom_endpoint(monkeypatch):
+    calls = []
+
+    def client(*args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(get_object=lambda **_: {"Body": BytesIO(b'{}')})
+
+    monkeypatch.setattr("data_producer.schema.boto3.client", client)
+    monkeypatch.setenv("S3_ENDPOINT_URL", "http://localhost:9000")
+    load_s3("s3://example/test.avsc")
+    assert calls == [(("s3",), {"endpoint_url": "http://localhost:9000"})]

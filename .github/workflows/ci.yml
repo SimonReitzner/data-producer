@@ -1,15 +1,26 @@
 name: CI
+
 on:
   push:
   pull_request:
 
 jobs:
-  test:
+  unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv python install 3.12
-      - run: uv sync --dev
-      - run: uv run ruff check .
-      - run: uv run pytest -q
+      - run: uv sync --group dev
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync pytest tests/unit -q
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.12
+      - run: uv sync --group dev --group integration
+      - run: docker info
+      - run: uv run --no-sync pytest tests/integration -q -m integration

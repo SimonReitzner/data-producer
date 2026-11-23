@@ -110,3 +110,20 @@ def test_schema_registry_requires_https_for_mtls(monkeypatch):
     monkeypatch.setenv("SCHEMA_REGISTRY_SSL_KEY_LOCATION", "/tls/client.key")
     with pytest.raises(ValueError, match="https://"):
         Registry("http://registry.example.com")
+
+
+def test_kafka_ca_only_uses_ssl(monkeypatch):
+    monkeypatch.delenv("KAFKA_SSL_CERTIFICATE_LOCATION", raising=False)
+    monkeypatch.delenv("KAFKA_SSL_KEY_LOCATION", raising=False)
+    monkeypatch.delenv("KAFKA_SECURITY_PROTOCOL", raising=False)
+    monkeypatch.setenv("KAFKA_SSL_CA_LOCATION", "/tls/ca.pem")
+    assert kafka_config("localhost:9093")["security.protocol"] == "SSL"
+
+
+def test_kafka_ca_rejects_plaintext(monkeypatch):
+    monkeypatch.delenv("KAFKA_SSL_CERTIFICATE_LOCATION", raising=False)
+    monkeypatch.delenv("KAFKA_SSL_KEY_LOCATION", raising=False)
+    monkeypatch.setenv("KAFKA_SSL_CA_LOCATION", "/tls/ca.pem")
+    monkeypatch.setenv("KAFKA_SECURITY_PROTOCOL", "PLAINTEXT")
+    with pytest.raises(ValueError, match="TLS configuration requires"):
+        kafka_config("localhost:9092")

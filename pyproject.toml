@@ -22,6 +22,9 @@ dev = [
   "pytest>=8,<10",
   "ruff>=0.9,<1",
 ]
+integration = [
+  "testcontainers[kafka]>=4.15,<5",
+]
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -35,4 +38,6 @@ line-length = 100
 select = ["E4", "E7", "E9", "F"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit"]
+markers = ["integration: requires Docker and external services managed by Testcontainers"]
+addopts = "--strict-markers"

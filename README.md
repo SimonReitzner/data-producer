@@ -57,7 +57,7 @@ AWS_PROFILE=dev uv run data-producer --topic customers \
   --count 1000 --interval-ms 100
 ```
 
-S3 authentication follows the default boto3/AWS credential chain (environment variables, profiles, instance/pod roles). IAM permission `s3:GetObject` is required. As with local files, the default payload is raw Avro.
+S3 authentication follows the default boto3/AWS credential chain (environment variables, profiles, instance/pod roles). IAM permission `s3:GetObject` is required. As with local files, the default payload is raw Avro. For local S3-compatible services such as MinIO, set `S3_ENDPOINT_URL=http://localhost:9000`.
 
 ### 3. Fetch schema directly from Schema Registry
 
@@ -154,19 +154,36 @@ Configure with environment variables; avoid passing secrets on the command line:
 | `SCHEMA_REGISTRY_SSL_KEY_PASSWORD` | Optional encrypted Registry private-key password |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | S3 credentials via the AWS SDK |
 | `AWS_DEFAULT_REGION` | AWS region |
+| `S3_ENDPOINT_URL` | Optional S3-compatible endpoint override (e.g. MinIO) |
 | `DATA_PRODUCER_ENV_FILE` | Optional path to an alternative dotenv file |
 | `AWS_PROFILE` / AWS SDK variables | S3 credentials/profile |
 
 For additional librdkafka options, specify `--kafka-config kafka-config.json`. It accepts a JSON object using exact librdkafka names, e.g. `{"acks": "all", "compression.type": "snappy"}`. Explicit config-file entries override defaults and environment-derived Kafka settings.
 
-## Validation & tests
+## Testing
+
+Unit tests run without Docker, Kafka, S3, or Schema Registry services:
 
 ```bash
+uv sync --group dev
 uv run ruff check .
-uv run pytest -q
+uv run pytest tests/unit -q
 ```
 
-Tests cover fake-data validation, seed determinism, Avro serialization including the Confluent header, registry API behavior, S3 loading, and Kafka publishing with a mocked producer. CI runs these checks on Python 3.12.
+Integration tests use the Python **testcontainers** package to start isolated service containers, plus a local HTTPS server for a real Schema Registry mTLS handshake. They require a running Docker Engine and permission to pull container images:
+
+```bash
+uv sync --group dev --group integration
+uv run pytest tests/integration -q -m integration
+```
+
+The integration suite covers:
+
+- **Redpanda (Kafka + Schema Registry):** local Avro to Kafka, Registry schema ID and Confluent framing, Registry-sourced stdout.
+- **MinIO (S3-compatible):** load an `.avsc` file through boto3, S3 schema to Kafka and stdout.
+- **mTLS:** client certificate authentication against a locally secured HTTPS Schema Registry endpoint, with a generated CA and client certificate.
+
+Kafka producer and SSL configuration are also checked by unit tests without requiring a broker. Each push runs separate `unit` and `integration` jobs in GitHub Actions. Integration tests require Docker; they are not silently skipped when Docker is unavailable.
 
 ## Layout
 

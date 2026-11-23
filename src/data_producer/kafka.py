@@ -51,14 +51,15 @@ def kafka_config(bootstrap_servers: str, config_file: str | None = None) -> dict
         config.update(overrides)
     cert = config.get("ssl.certificate.location")
     key = config.get("ssl.key.location")
+    ca = config.get("ssl.ca.location")
     if bool(cert) != bool(key):
         raise ValueError("Kafka mTLS requires both a client certificate and private key")
-    if cert and key:
+    if cert or key or ca:
         protocol = config.get("security.protocol")
         if protocol is None:
             config["security.protocol"] = "SSL"
         elif str(protocol).upper() not in ("SSL", "SASL_SSL"):
-            raise ValueError("Kafka client certificates require SSL or SASL_SSL security.protocol")
+            raise ValueError("Kafka TLS configuration requires SSL or SASL_SSL security.protocol")
     return config
 
 
