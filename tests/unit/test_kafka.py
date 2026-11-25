@@ -26,6 +26,7 @@ def test_raw_and_confluent_wire_format():
 
 def test_publish_calls_kafka_producer(monkeypatch):
     messages = []
+    sleeps = []
 
     class FakeProducer:
         def __init__(self, config):
