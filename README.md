@@ -130,7 +130,7 @@ SCHEMA_REGISTRY_SSL_CA_LOCATION=/etc/data-producer/registry-ca.crt
 # SCHEMA_REGISTRY_SSL_KEY_PASSWORD=optional-password
 ```
 
-Kafka automatically selects `SSL` when both client certificate paths are set, unless you explicitly specify `SASL_SSL`. A non-TLS protocol is rejected if Kafka client certificates are configured. Schema Registry uses a verified `ssl.SSLContext` and HTTPS. Basic Auth is still available if the registry also requires it. The two CA certificates may differ. Both CA paths are optional if the servers are signed by a trusted public CA.
+Kafka automatically selects `SSL` when both client certificate paths are set, unless you explicitly specify `SASL_SSL`. A non-TLS protocol is rejected if Kafka client certificates are configured. Schema Registry uses a verified `ssl.SSLContext` and HTTPS for mTLS. Registry Basic Auth also requires HTTPS. The two CA certificates may differ. Both CA paths are optional if the servers are signed by a trusted public CA.
 
 The optional CA certificates **verify the server**; the client certificate and private key **identify the producer to the server**. The brokers and registry must be configured to request/trust those client identities; client-side settings alone cannot enable mTLS on a server.
 
