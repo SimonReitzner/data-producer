@@ -11,6 +11,17 @@ from faker import Faker
 NAMED_TYPES = {"record", "enum", "fixed"}
 
 
+def records(generator: "AvroFaker", count: int, continuous: bool) -> Iterator[dict[str, Any]]:
+    index = 0
+    while continuous or index < count:
+        yield generator.record()
+        index += 1
+
+
+class _DepthLimitError(ValueError):
+    """This branch cannot generate a record within the depth limit."""
+
+
 class AvroFaker:
     def __init__(
         self, schema: dict[str, Any], locale: str = "en_US", seed: int | None = None,
