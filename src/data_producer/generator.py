@@ -1,6 +1,7 @@
 """Generate realistic data that follows an Avro schema."""
 
 import random
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
