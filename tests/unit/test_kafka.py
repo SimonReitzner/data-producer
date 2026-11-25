@@ -1,11 +1,13 @@
 import io
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
+import pytest
 from fastavro import parse_schema, schemaless_reader
 
 from data_producer.generator import AvroFaker
-from data_producer.kafka import avro_bytes, publish
+from data_producer.kafka import KafkaDeliveryError, avro_bytes, publish
 from data_producer.schema import LoadedSchema
 
 
