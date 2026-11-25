@@ -1,15 +1,14 @@
 """Container fixtures for end-to-end tests."""
 
-import os
 import time
 
 import boto3
 import httpx
 import pytest
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError, EndpointConnectionError
+from botocore.exceptions import BotoCoreError, ClientError
+from testcontainers.community.kafka import RedpandaContainer
 from testcontainers.core.container import DockerContainer
-from testcontainers.kafka import RedpandaContainer
 
 
 @pytest.fixture(scope="module")
@@ -35,16 +34,12 @@ def redpanda():
 
 @pytest.fixture(scope="module")
 def s3_storage():
-    with (
-        DockerContainer("minio/minio:RELEASE.2024-09-22T00-33-43Z")
-        .with_env("MINIO_ROOT_USER", "test-access")
-        .with_env("MINIO_ROOT_PASSWORD", "test-secret")
-        .with_command("server /data")
-        .with_exposed_ports(9000)
-    ) as container:
-        endpoint = (
-            f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
-        )
+    image = (
+        "ghcr.io/getmoto/motoserver@"
+        "sha256:120b1589c6df7e35d2092935f6ff724486bb2c4189d0e36ce795baba1400ffd2"  # 5.2.4
+    )
+    with DockerContainer(image).with_exposed_ports(5000) as container:
+        endpoint = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(5000)}"
         client = boto3.client(
             "s3",
             endpoint_url=endpoint,
