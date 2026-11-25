@@ -66,13 +66,6 @@ def kafka_config(bootstrap_servers: str, config_file: str | None = None) -> dict
     return config
 
 
-def records(generator: AvroFaker, count: int, continuous: bool) -> Iterator[dict[str, Any]]:
-    index = 0
-    while continuous or index < count:
-        yield generator.record()
-        index += 1
-
-
 def publish(
     *,
     source: LoadedSchema,
