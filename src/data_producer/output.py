@@ -30,8 +30,7 @@ def print_records(
 ) -> int:
     """Write one generated record per line without contacting Kafka."""
     sent = 0
-    while continuous or sent < count:
-        record = generator.record()
+    for record in records(generator, count, continuous):
         sys.stdout.write(json.dumps(record, default=_json_default, ensure_ascii=False) + "\n")
         sys.stdout.flush()
         sent += 1
