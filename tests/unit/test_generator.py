@@ -2,6 +2,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from fastavro import parse_schema, validate
 
 from data_producer.generator import AvroFaker
