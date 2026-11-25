@@ -5,14 +5,17 @@ import json
 import os
 import struct
 import time
-from collections.abc import Iterator
 from typing import Any
 
 from confluent_kafka import Producer
 from fastavro import parse_schema, schemaless_writer
 
-from data_producer.generator import AvroFaker
+from data_producer.generator import AvroFaker, records
 from data_producer.schema import LoadedSchema
+
+
+class KafkaDeliveryError(RuntimeError):
+    """Kafka could not confirm delivery of every queued message."""
 
 
 def avro_bytes(schema: dict[str, Any], record: dict[str, Any], schema_id: int | None) -> bytes:
