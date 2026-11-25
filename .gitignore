@@ -15,7 +15,4 @@ build/
 *.crt
 
 # Local credentials and client TLS private keys
-*.key
-*.p12
-*.pfx
 certs/
