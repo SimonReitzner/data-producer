@@ -38,7 +38,7 @@ def load_s3(uri: str) -> LoadedSchema:
     parsed = urlparse(uri)
     if parsed.scheme != "s3" or not parsed.netloc or not parsed.path.lstrip("/"):
         raise ValueError("S3 schema URI must have the form s3://bucket/path/schema.avsc")
-    key = parsed.path.lstrip("/")
+    key = unquote(parsed.path.lstrip("/"))
     endpoint = os.getenv("S3_ENDPOINT_URL")
     client = boto3.client("s3", endpoint_url=endpoint) if endpoint else boto3.client("s3")
     body = client.get_object(Bucket=parsed.netloc, Key=key)["Body"].read()
