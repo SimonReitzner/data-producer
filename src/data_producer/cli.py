@@ -29,6 +29,43 @@ class OutputMode(str, Enum):
     stdout = "stdout"
 
 
+def _load_schema(
+    *,
+    schema_file: Path | None,
+    schema_s3: str | None,
+    schema_registry_subject: str | None,
+    schema_registry_url: str | None,
+    schema_version: str,
+    register_subject: str | None,
+) -> LoadedSchema:
+    registry = None
+    if schema_registry_subject is not None or register_subject:
+        url = schema_registry_url or os.getenv("SCHEMA_REGISTRY_URL")
+        if not url:
+            raise typer.BadParameter("--schema-registry-url or SCHEMA_REGISTRY_URL is required")
+        registry = Registry(
+            url,
+            os.getenv("SCHEMA_REGISTRY_USERNAME"),
+            os.getenv("SCHEMA_REGISTRY_PASSWORD"),
+        )
+
+    if schema_file is not None:
+        source = load_file(schema_file)
+    elif schema_s3 is not None:
+        source = load_s3(schema_s3)
+    else:
+        assert registry is not None and schema_registry_subject is not None
+        source = registry.load(schema_registry_subject, schema_version)
+
+    parse_schema(source.schema)
+    if register_subject:
+        assert registry is not None
+        source = LoadedSchema(
+            source.schema, registry.register(register_subject, source.schema), source.origin
+        )
+    return source
+
+
 @app.command()
 def produce(
     topic: Annotated[
@@ -87,30 +124,14 @@ def produce(
         raise typer.BadParameter("--register-subject only works with --schema-file or --schema-s3")
 
     try:
-        registry = None
-        if schema_registry_subject is not None or register_subject:
-            url = schema_registry_url or os.getenv("SCHEMA_REGISTRY_URL")
-            if not url:
-                raise typer.BadParameter("--schema-registry-url or SCHEMA_REGISTRY_URL is required")
-            registry = Registry(
-                url,
-                os.getenv("SCHEMA_REGISTRY_USERNAME"),
-                os.getenv("SCHEMA_REGISTRY_PASSWORD"),
-            )
-        if schema_file is not None:
-            source = load_file(schema_file)
-        elif schema_s3 is not None:
-            source = load_s3(schema_s3)
-        else:
-            assert registry is not None and schema_registry_subject is not None
-            source = registry.load(schema_registry_subject, schema_version)
-
-        parse_schema(source.schema)
-        if register_subject:
-            assert registry is not None
-            registered_id = registry.register(register_subject, source.schema)
-            source = LoadedSchema(source.schema, registered_id, source.origin)
-
+        source = _load_schema(
+            schema_file=schema_file,
+            schema_s3=schema_s3,
+            schema_registry_subject=schema_registry_subject,
+            schema_registry_url=schema_registry_url,
+            schema_version=schema_version,
+            register_subject=register_subject,
+        )
         generator = AvroFaker(
             source.schema, locale=locale, seed=seed, null_probability=null_probability
         )
