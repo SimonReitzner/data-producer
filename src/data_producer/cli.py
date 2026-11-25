@@ -5,12 +5,16 @@ from enum import Enum
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 import typer
+from botocore.exceptions import BotoCoreError, ClientError
+from confluent_kafka import KafkaException
 from fastavro import parse_schema
+from fastavro.schema import SchemaParseException
 
 from data_producer.config import load_environment
 from data_producer.generator import AvroFaker
-from data_producer.kafka import publish
+from data_producer.kafka import KafkaDeliveryError, publish
 from data_producer.output import print_records
 from data_producer.schema import LoadedSchema, Registry, load_file, load_s3
 
