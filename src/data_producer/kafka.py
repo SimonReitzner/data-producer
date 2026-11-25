@@ -105,13 +105,13 @@ def publish(
             pending += 1
             producer.poll(0)
             if errors:
-                raise RuntimeError(f"Kafka delivery failed: {errors[0]}")
-            if interval_ms:
+                raise KafkaDeliveryError(f"Kafka delivery failed: {errors[0]}")
+            if interval_ms and (continuous or pending < count):
                 time.sleep(interval_ms / 1000)
     finally:
         undelivered = producer.flush(30)
     if undelivered:
-        raise RuntimeError(f"Kafka flush timed out with {undelivered} message(s) pending")
+        raise KafkaDeliveryError(f"Kafka flush timed out with {undelivered} message(s) pending")
     if errors:
-        raise RuntimeError(f"Kafka delivery failed: {errors[0]}")
+        raise KafkaDeliveryError(f"Kafka delivery failed: {errors[0]}")
     return pending
