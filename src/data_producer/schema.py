@@ -57,13 +57,16 @@ class Registry:
             raise ValueError("Specify both SCHEMA_REGISTRY_USERNAME and SCHEMA_REGISTRY_PASSWORD")
         self.url = url.rstrip("/")
         self.auth = (username, password) if username else None
+        parsed_url = httpx.URL(self.url)
+        if (self.auth or parsed_url.userinfo) and parsed_url.scheme != "https":
+            raise ValueError("Schema Registry Basic Auth requires an https:// URL")
         certificate = os.getenv("SCHEMA_REGISTRY_SSL_CERTIFICATE_LOCATION")
         key = os.getenv("SCHEMA_REGISTRY_SSL_KEY_LOCATION")
         ca = os.getenv("SCHEMA_REGISTRY_SSL_CA_LOCATION")
         key_password = os.getenv("SCHEMA_REGISTRY_SSL_KEY_PASSWORD")
         if bool(certificate) != bool(key):
             raise ValueError("Schema Registry mTLS requires both a client certificate and private key")
-        if (certificate or ca) and not self.url.lower().startswith("https://"):
+        if (certificate or ca) and parsed_url.scheme != "https":
             raise ValueError("Schema Registry TLS configuration requires an https:// URL")
         if certificate or ca:
             context = ssl.create_default_context(cafile=ca or None)
