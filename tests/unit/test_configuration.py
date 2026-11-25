@@ -112,6 +112,15 @@ def test_schema_registry_requires_https_for_mtls(monkeypatch):
         Registry("http://registry.example.com")
 
 
+@pytest.mark.parametrize(("url", "credentials"), [
+    ("http://registry.example.com", ("user", "password")),
+    ("http://user:password@registry.example.com", ()),
+])
+def test_schema_registry_requires_https_for_basic_auth(url, credentials):
+    with pytest.raises(ValueError, match="Basic Auth requires an https:// URL"):
+        Registry(url, *credentials)
+
+
 def test_kafka_ca_only_uses_ssl(monkeypatch):
     monkeypatch.delenv("KAFKA_SSL_CERTIFICATE_LOCATION", raising=False)
     monkeypatch.delenv("KAFKA_SSL_KEY_LOCATION", raising=False)
