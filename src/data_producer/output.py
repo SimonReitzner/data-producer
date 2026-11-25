@@ -8,7 +8,7 @@ from datetime import date, datetime, time as datetime_time
 from decimal import Decimal
 from typing import Any
 
-from data_producer.generator import AvroFaker
+from data_producer.generator import AvroFaker, records
 
 
 def _json_default(value: Any) -> str:
