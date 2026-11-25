@@ -180,7 +180,7 @@ uv run pytest tests/integration -q -m integration
 The integration suite covers:
 
 - **Redpanda (Kafka + Schema Registry):** local Avro to Kafka, Registry schema ID and Confluent framing, Registry-sourced stdout.
-- **MinIO (S3-compatible):** load an `.avsc` file through boto3, S3 schema to Kafka and stdout.
+- **Moto (S3 emulator):** load an `.avsc` file over HTTP through boto3 and send generated records to Kafka and stdout.
 - **mTLS:** client certificate authentication against a locally secured HTTPS Schema Registry endpoint, with a generated CA and client certificate.
 
 Kafka producer and SSL configuration are also checked by unit tests without requiring a broker. Each push runs separate `unit` and `integration` jobs in GitHub Actions. Integration tests require Docker; they are not silently skipped when Docker is unavailable.
