@@ -53,8 +53,8 @@ def s3_storage():
             try:
                 client.list_buckets()
                 break
-            except (BotoCoreError, ClientError, EndpointConnectionError):
+            except (BotoCoreError, ClientError):
                 if time.monotonic() > deadline:
-                    pytest.fail("MinIO did not become ready")
+                    pytest.fail("Moto did not become ready")
                 time.sleep(0.5)
         yield {"client": client, "endpoint": endpoint}
