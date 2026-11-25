@@ -30,7 +30,10 @@ class AvroFaker:
         if not 0 <= null_probability <= 1:
             raise ValueError("null_probability must be between 0 and 1")
         self.schema = schema
-        self.faker = Faker(locale)
+        try:
+            self.faker = Faker(locale)
+        except (AttributeError, ValueError) as exc:
+            raise ValueError(f"Unknown Faker locale: {locale}") from exc
         self.random = random.Random(seed)
         if seed is not None:
             self.faker.seed_instance(seed)
