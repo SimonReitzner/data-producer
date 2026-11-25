@@ -103,3 +103,18 @@ def test_s3_custom_endpoint(monkeypatch):
     monkeypatch.setenv("S3_ENDPOINT_URL", "http://localhost:9000")
     load_s3("s3://example/test.avsc")
     assert calls == [(("s3",), {"endpoint_url": "http://localhost:9000"})]
+
+
+def test_s3_uri_decodes_key(monkeypatch):
+    called = {}
+
+    def get_object(**kwargs):
+        called.update(kwargs)
+        return {"Body": BytesIO(b'{"type":"record","name":"T","fields":[]}')}
+
+    monkeypatch.setattr(
+        "data_producer.schema.boto3.client",
+        lambda *args, **kwargs: SimpleNamespace(get_object=get_object),
+    )
+    load_s3("s3://my-bucket/schemas/customer%20record.avsc")
+    assert called == {"Bucket": "my-bucket", "Key": "schemas/customer record.avsc"}
