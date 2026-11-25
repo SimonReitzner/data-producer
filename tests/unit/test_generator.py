@@ -63,3 +63,32 @@ def test_recursive_nullable_record_terminates():
     ]}
     item = AvroFaker(schema, seed=10, max_depth=5, null_probability=0).record()
     assert validate(item, parse_schema(schema), raise_errors=True)
+
+
+def test_recursive_union_can_terminate_with_a_string():
+    schema = {"type": "record", "name": "Node", "namespace": "demo", "fields": [
+        {"name": "next", "type": ["string", "Node"]},
+    ]}
+    item = AvroFaker(schema, seed=0, max_depth=2).record()
+    assert isinstance(item["next"], dict)
+    assert validate(item, parse_schema(schema), raise_errors=True)
+
+
+def test_union_retries_when_recursive_branch_cannot_terminate():
+    link = {"type": "record", "name": "Link", "fields": [
+        {"name": "node", "type": "Node"},
+    ]}
+    child = {"type": "record", "name": "Child", "fields": [
+        {"name": "link", "type": link},
+    ]}
+    schema = {"type": "record", "name": "Node", "fields": [
+        {"name": "next", "type": ["string", child]},
+    ]}
+    item = AvroFaker(schema, seed=0, max_depth=2).record()
+    assert isinstance(item["next"], str)
+    assert validate(item, parse_schema(schema), raise_errors=True)
+
+
+def test_invalid_locale_has_a_clear_error():
+    with pytest.raises(ValueError, match="Unknown Faker locale"):
+        AvroFaker({"type": "record", "name": "R", "fields": []}, locale="xx_YY")
