@@ -33,13 +33,18 @@ def redpanda():
 
 
 @pytest.fixture(scope="module")
-def s3_storage():
-    image = (
-        "ghcr.io/getmoto/motoserver@"
-        "sha256:120b1589c6df7e35d2092935f6ff724486bb2c4189d0e36ce795baba1400ffd2"  # 5.2.4
-    )
-    with DockerContainer(image).with_exposed_ports(5000) as container:
-        endpoint = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(5000)}"
+def rustfs_storage():
+    with (
+        DockerContainer("rustfs/rustfs:1.0.6")
+        .with_env("RUSTFS_ACCESS_KEY", "test-access")
+        .with_env("RUSTFS_SECRET_KEY", "test-secret")
+        .with_env("RUSTFS_ADDRESS", ":9000")
+        .with_command("/data")
+        .with_exposed_ports(9000)
+    ) as container:
+        endpoint = (
+            f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
+        )
         client = boto3.client(
             "s3",
             endpoint_url=endpoint,
@@ -48,13 +53,13 @@ def s3_storage():
             aws_secret_access_key="test-secret",
             config=Config(s3={"addressing_style": "path"}),
         )
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + 90
         while True:
             try:
                 client.list_buckets()
                 break
             except (BotoCoreError, ClientError):
                 if time.monotonic() > deadline:
-                    pytest.fail("Moto did not become ready")
+                    pytest.fail("RustFS did not become ready")
                 time.sleep(0.5)
         yield {"client": client, "endpoint": endpoint}

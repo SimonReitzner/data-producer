@@ -16,7 +16,14 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --locked --group dev
       - run: uv run --no-sync ruff check .
-      - run: uv run --no-sync pytest tests/unit -q
+      - run: uv run --no-sync pytest tests/unit -q --cov=data_producer --cov-branch --cov-report=term-missing --cov-report=xml:coverage-unit.xml
+      - name: Upload unit coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-coverage
+          path: coverage-unit.xml
+          if-no-files-found: ignore
 
   integration:
     runs-on: ubuntu-latest
@@ -26,4 +33,34 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --locked --group dev --group integration
       - run: docker info
-      - run: uv run --no-sync pytest tests/integration -q -m integration
+      - name: Run full test suite with coverage
+        run: |
+          uv run --no-sync pytest tests/unit tests/integration -q \
+            --cov=data_producer --cov-branch \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --cov-report=html:htmlcov
+      - name: Upload full coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-coverage
+          path: |
+            coverage.xml
+            htmlcov/
+          if-no-files-found: ignore
+  
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build producer image
+        run: docker build --tag data-producer:ci .
+      - name: Run container smoke test
+        run: |
+          docker run --rm data-producer:ci \
+            --output stdout --schema-file /app/examples/customer.avsc \
+            --count 3 --seed 42 > /tmp/customers.jsonl
+          python3 -c 'import json, pathlib; records = [json.loads(line) for line in pathlib.Path("/tmp/customers.jsonl").read_text().splitlines()]; assert len(records) == 3; assert all("customer_id" in r and "email" in r for r in records)'

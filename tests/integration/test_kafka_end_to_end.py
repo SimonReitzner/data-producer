@@ -113,17 +113,17 @@ def test_registry_stdout_without_kafka(redpanda):
 
 
 @pytest.mark.integration
-def test_s3_schema_to_kafka(redpanda, s3_storage, monkeypatch):
+def test_s3_schema_to_kafka(redpanda, rustfs_storage, monkeypatch):
     bucket = f"avro-{uuid4().hex}"
     key = "schemas/customer.avsc"
-    s3_storage["client"].create_bucket(Bucket=bucket)
-    s3_storage["client"].put_object(
+    rustfs_storage["client"].create_bucket(Bucket=bucket)
+    rustfs_storage["client"].put_object(
         Bucket=bucket, Key=key, Body=SCHEMA_PATH.read_bytes()
     )
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-access")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-secret")
     monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
-    monkeypatch.setenv("S3_ENDPOINT_URL", s3_storage["endpoint"])
+    monkeypatch.setenv("S3_ENDPOINT_URL", rustfs_storage["endpoint"])
     topic = f"s3-{uuid4().hex}"
     result = RUNNER.invoke(
         app,

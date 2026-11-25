@@ -1,4 +1,4 @@
-# Local development only. Redpanda exposes Kafka and Confluent-compatible Schema Registry.
+# Local development stack: Kafka/Schema Registry, optional RustFS, and the producer.
 services:
   redpanda:
     image: docker.redpanda.com/redpandadata/redpanda:v24.3.4
@@ -21,5 +21,49 @@ services:
       - --schema-registry-addr
       - internal://0.0.0.0:8081,external://0.0.0.0:18081
     ports:
-      - "19092:19092"
-      - "18081:18081"
+      - "127.0.0.1:19092:19092"
+      - "127.0.0.1:18081:18081"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 15s
+
+  rustfs:
+    profiles: ["s3"]
+    image: rustfs/rustfs:1.0.6
+    command: ["/data"]
+    environment:
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-local-rustfs-access}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-local-rustfs-secret}
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - rustfs_data:/data
+
+  producer:
+    profiles: ["producer"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      SCHEMA_REGISTRY_URL: http://redpanda:8081
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    command:
+      - --topic
+      - customers
+      - --schema-file
+      - /app/examples/customer.avsc
+      - --register-subject
+      - customers-value
+      - --count
+      - "100"
+    restart: "no"
+
+volumes:
+  rustfs_data:

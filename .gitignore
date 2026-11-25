@@ -16,3 +16,10 @@ build/
 
 # Local credentials and client TLS private keys
 certs/
+
+# Coverage reports
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+coverage-unit.xml
