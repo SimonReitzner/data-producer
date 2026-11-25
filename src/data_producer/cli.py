@@ -145,6 +145,19 @@ def produce(
     except KeyboardInterrupt:
         typer.echo("Interrupted", err=True)
         raise typer.Exit(code=130) from None
+    except (
+        BotoCoreError,
+        ClientError,
+        httpx.HTTPError,
+        httpx.InvalidURL,
+        KafkaDeliveryError,
+        KafkaException,
+        OSError,
+        SchemaParseException,
+        ValueError,
+    ) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from None
 
 
 if __name__ == "__main__":
