@@ -148,7 +148,7 @@ Configure with environment variables; avoid passing secrets on the command line:
 | `KAFKA_SSL_CERTIFICATE_LOCATION`, `KAFKA_SSL_KEY_LOCATION` | Kafka mTLS certificate and private key |
 | `KAFKA_SSL_KEY_PASSWORD` | Optional encrypted Kafka private-key password |
 | `SCHEMA_REGISTRY_URL` | Registry URL |
-| `SCHEMA_REGISTRY_USERNAME`, `SCHEMA_REGISTRY_PASSWORD` | Optional Registry basic-auth credentials |
+| `SCHEMA_REGISTRY_USERNAME`, `SCHEMA_REGISTRY_PASSWORD` | Optional Registry Basic Auth credentials (requires HTTPS) |
 | `SCHEMA_REGISTRY_SSL_CERTIFICATE_LOCATION`, `SCHEMA_REGISTRY_SSL_KEY_LOCATION` | Registry mTLS certificate and private key |
 | `SCHEMA_REGISTRY_SSL_CA_LOCATION` | Registry TLS CA certificate |
 | `SCHEMA_REGISTRY_SSL_KEY_PASSWORD` | Optional encrypted Registry private-key password |
