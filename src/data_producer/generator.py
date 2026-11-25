@@ -97,11 +97,13 @@ class AvroFaker:
             ]
             if not choices:
                 return None
-            if depth >= self.max_depth:
-                choices = [s for s in choices if s == "null"]
-                if not choices:
-                    raise ValueError("Recursive Avro union cannot terminate at max_depth")
-            return self._value(self.random.choice(choices), field, namespace, depth)
+            while choices:
+                branch = self.random.choice(choices)
+                try:
+                    return self._value(branch, field, namespace, depth)
+                except _DepthLimitError:
+                    choices.remove(branch)
+            raise _DepthLimitError("Recursive Avro union cannot terminate at max_depth")
 
         logical_type = schema.get("logicalType") if isinstance(schema, dict) else None
         if logical_type:
@@ -151,7 +153,7 @@ class AvroFaker:
             }
         if kind == "record":
             if depth > self.max_depth:
-                raise ValueError("Recursive Avro record exceeds max_depth")
+                raise _DepthLimitError("Recursive Avro record exceeds max_depth")
             name = schema["name"]
             effective_namespace = schema.get("namespace", namespace)
             full_name = (
