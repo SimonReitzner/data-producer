@@ -26,3 +26,21 @@ def test_registry_requires_url():
     )
     assert result.exit_code != 0
     assert "SCHEMA_REGISTRY_URL" in result.output
+
+
+def test_missing_schema_reports_a_cli_error(tmp_path):
+    path = tmp_path / "missing.avsc"
+    result = runner.invoke(app, ["--schema-file", str(path), "--output", "stdout"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith("Error:")
+    assert "missing.avsc" in result.stderr
+
+
+def test_invalid_locale_reports_a_cli_error():
+    result = runner.invoke(
+        app,
+        ["--schema-file", "examples/customer.avsc", "--output", "stdout", "--locale", "xx_YY"],
+    )
+    assert result.exit_code == 1
+    assert "Unknown Faker locale" in result.stderr
